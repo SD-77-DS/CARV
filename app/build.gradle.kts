@@ -23,6 +23,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Sideload-friendly: signed with the debug key until a real release keystore is configured.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {

@@ -1,1 +1,5 @@
 -keep class androidx.car.app.** { *; }
+-keep class androidx.car.app.** { *; }
+-keep class com.carv.app.car.** { *; }
+-keep class androidx.webkit.** { *; }
+-dontwarn org.slf4j.**
