@@ -39,37 +39,10 @@ fun MirrorScreen() {
     val display = devices.presentationDisplay
 
     val carState by com.carv.app.mirror.CarMirror.state.collectAsState()
-    var toCar by remember { mutableStateOf(false) }
-    lateinit var launchCapture: () -> Unit
-    // Ask for notifications first, then (regardless of the answer) the capture prompt, so the
-    // two system dialogs never compete. The foreground service works even if notifications are denied.
-    val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { launchCapture() }
-    val capture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val data = r.data
-        if (r.resultCode == android.app.Activity.RESULT_OK && data != null) {
-            if (!toCar) MirrorController.markStarting()
-            ContextCompat.startForegroundService(
-                ctx, Intent(ctx, MirrorService::class.java).putExtra(MirrorService.EXTRA_CODE, r.resultCode).putExtra(MirrorService.EXTRA_DATA, data).putExtra(MirrorService.EXTRA_CAR, toCar),
-            )
-        } else if (!toCar) MirrorController.fail("Screen capture permission was declined.")
-    }
-
-    launchCapture = { capture.launch(ctx.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent()) }
-    fun askAndCapture() {
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) notif.launch(android.Manifest.permission.POST_NOTIFICATIONS) else launchCapture()
-    }
-
-    fun startCar() {
-        toCar = true
-        askAndCapture()
-    }
-
-    fun start() {
-        toCar = false
-        if (MirrorController.targetDisplay() == null) { MirrorController.fail("No external display detected."); return }
-        askAndCapture()
+    val launcher = rememberMirrorLauncher()
+    val pending by com.carv.app.mirror.CarMirror.pendingStart.collectAsState()
+    LaunchedEffect(pending) {
+        if (pending) { com.carv.app.mirror.CarMirror.pendingStart.value = false; launcher.startCar() }
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -96,7 +69,7 @@ fun MirrorScreen() {
                     if (s is MirrorState.Running) {
                         Button({ MirrorController.stop() }, colors = ButtonDefaults.buttonColors(containerColor = Bad)) { Text("Disconnect") }
                     } else {
-                        Button({ start() }, enabled = s != MirrorState.Starting && display != null) {
+                        Button({ launcher.startDisplay() }, enabled = s != MirrorState.Starting && display != null) {
                             Icon(Icons.Rounded.Cast, null); Spacer(Modifier.width(8.dp)); Text(if (s is MirrorState.Error && s.canResume) "Resume mirroring" else "Start mirroring")
                         }
                     }
@@ -114,7 +87,7 @@ fun MirrorScreen() {
                 }
                 Text(carState.message, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (carState.projectionReady) Button({ com.carv.app.mirror.CarMirror.stop() }, colors = ButtonDefaults.buttonColors(containerColor = Bad)) { Text("Stop") }
-                else Button({ startCar() }) { Icon(Icons.Rounded.Cast, null); Spacer(Modifier.width(8.dp)); Text("Mirror to Android Auto") }
+                else Button({ launcher.startCar() }) { Icon(Icons.Rounded.Cast, null); Spacer(Modifier.width(8.dp)); Text("Mirror to Android Auto") }
             }
         }
 

@@ -36,6 +36,7 @@ fun SettingsScreen(browser: BrowserViewModel) {
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 8.dp)) {
                 ToggleRow("Desktop sites by default", s.desktopByDefault) { v -> store.update { it.copy(desktopByDefault = v) } }
+                ToggleRow("Block ads & trackers", s.adBlock) { v -> store.update { it.copy(adBlock = v) } }
                 ToggleRow("Save browsing history", s.saveHistory) { v -> store.update { it.copy(saveHistory = v) } }
             }
         }

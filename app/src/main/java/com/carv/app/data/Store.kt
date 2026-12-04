@@ -79,6 +79,7 @@ class Store(context: Context) {
             .putBoolean("immersive", s.immersiveBrowsing)
             .putBoolean("autoReconnect", s.autoReconnectMirror)
             .putBoolean("saveHistory", s.saveHistory)
+            .putBoolean("adBlock", s.adBlock)
             .putBoolean("carMirrorTest", s.carMirrorTestMode)
             .apply()
     }
@@ -101,6 +102,7 @@ class Store(context: Context) {
         immersiveBrowsing = prefs.getBoolean("immersive", false),
         autoReconnectMirror = prefs.getBoolean("autoReconnect", true),
         saveHistory = prefs.getBoolean("saveHistory", true),
+        adBlock = prefs.getBoolean("adBlock", true),
         carMirrorTestMode = prefs.getBoolean("carMirrorTest", false),
     )
 

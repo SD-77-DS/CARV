@@ -16,7 +16,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.carv.app.CarvApp
-import com.carv.app.data.Site
 import com.carv.app.data.UrlUtils
 
 /**
@@ -54,6 +53,12 @@ object CarBrowser {
     fun forward() { web?.takeIf { it.canGoForward() }?.goForward() }
     fun reload() { web?.reload() }
 
+    fun clearData() {
+        android.webkit.CookieManager.getInstance().removeAllCookies(null)
+        android.webkit.WebStorage.getInstance().deleteAllData()
+        web?.clearCache(true)
+    }
+
     fun tap(x: Float, y: Float) {
         val w = web ?: return
         val t = SystemClock.uptimeMillis()
@@ -75,16 +80,20 @@ object CarBrowser {
             w.settings.apply {
                 javaScriptEnabled = true; domStorageEnabled = true
                 mediaPlaybackRequiresUserGesture = false
+                if (CarvApp.instance.store.settings.value.desktopByDefault) {
+                    userAgentString = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+                    useWideViewPort = true; loadWithOverviewMode = true
+                }
                 allowFileAccess = false; allowContentAccess = false
             }
             w.webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) =
+                    com.carv.app.data.AdBlock.intercept(CarvApp.instance.store.settings.value.adBlock, r)
+
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                     val u = r.url.toString()
                     if (u.startsWith("http://", true)) { v.loadUrl("https://" + u.substring(7)); return true }
                     return !UrlUtils.isWebScheme(u)
-                }
-                override fun onPageFinished(v: WebView, url: String) {
-                    CarvApp.instance.store.addHistory(Site(url, v.title.orEmpty()))
                 }
             }
             w.webChromeClient = object : WebChromeClient() {

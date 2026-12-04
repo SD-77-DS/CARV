@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         MirrorController.attachActivity(this)
+        handleCarRequest(intent)
         intent?.data?.let { browser.open(it.toString(), inNewTab = true); requestedDest.value = Dest.Browser }
 
         setContent {
@@ -66,7 +67,7 @@ class MainActivity : ComponentActivity() {
 
             fun openWeb(url: String) { browser.open(url, inNewTab = browser.current?.isHome != true); dest = Dest.Browser }
 
-            val immersive = browser.fullscreen || (settings.immersiveBrowsing && dest == Dest.Browser)
+            val immersive = browser.fullscreen || browser.customView != null || (settings.immersiveBrowsing && dest == Dest.Browser)
             LaunchedEffect(immersive, browser.customView) {
                 val c = WindowInsetsControllerCompat(window, window.decorView)
                 if (immersive || browser.customView != null) {
@@ -111,8 +112,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun handleCarRequest(i: android.content.Intent?) {
+        if (i?.getBooleanExtra("car_mirror", false) == true) {
+            i.removeExtra("car_mirror")
+            requestedDest.value = Dest.Mirror
+            com.carv.app.mirror.CarMirror.pendingStart.value = true
+        }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        handleCarRequest(intent)
         intent.data?.let { browser.open(it.toString(), inNewTab = true); requestedDest.value = Dest.Browser }
     }
 

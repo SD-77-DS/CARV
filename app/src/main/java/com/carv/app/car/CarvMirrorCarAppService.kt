@@ -28,7 +28,18 @@ import androidx.car.app.model.Row
 import androidx.car.app.model.SearchTemplate
 import androidx.car.app.model.Pane
 import com.carv.app.CarvApp
-import com.carv.app.data.DefaultShortcuts
+import androidx.car.app.CarToast
+import androidx.car.app.model.CarIcon
+import androidx.car.app.model.GridItem
+import androidx.car.app.model.GridTemplate
+import androidx.car.app.model.PaneTemplate
+import androidx.car.app.model.Toggle
+import androidx.core.graphics.drawable.IconCompat
+import androidx.lifecycle.lifecycleScope
+import com.carv.app.MainActivity
+import com.carv.app.R
+import com.carv.app.data.StreamingServices
+import kotlinx.coroutines.launch
 import com.carv.app.data.UrlUtils
 import com.carv.app.mirror.CarMirror
 
@@ -43,24 +54,100 @@ class CarvMirrorCarAppService : CarAppService() {
     }
 }
 
-/** Root: search, shortcuts, recent sites, and phone-screen mirroring. */
+private fun CarContext.icon(res: Int, tint: Boolean = true) =
+    CarIcon.Builder(IconCompat.createWithResource(this, res)).apply { if (tint) setTint(CarColor.PRIMARY) }.build()
+
+private fun CarContext.gridLimit() = runCatching {
+    getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID)
+}.getOrDefault(6)
+
+/** Root: three modules. */
 private class HomeCarScreen(ctx: CarContext) : Screen(ctx) {
     override fun onGetTemplate(): Template {
-        val limit = runCatching {
-            carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
-        }.getOrDefault(6)
-        fun row(title: String, onClick: () -> Unit) = Row.Builder().setTitle(title).setBrowsable(false).setOnClickListener(onClick).build()
-        val items = ItemList.Builder()
-        items.addItem(row("Search") { screenManager.push(SearchCarScreen(carContext)) })
-        items.addItem(row("Mirror phone screen") { screenManager.push(MirrorCarScreen(carContext)) })
-        var n = 2
-        val sites = DefaultShortcuts + CarvApp.instance.store.history.value.take(10)
-        for (s in sites.distinctBy { it.url }) {
-            if (n >= limit) break
-            items.addItem(row(s.title.ifBlank { UrlUtils.host(s.url) }) { screenManager.push(WebCarScreen(carContext, s.url)) })
-            n++
+        fun tile(title: String, icon: Int, go: () -> Screen) = GridItem.Builder().setTitle(title)
+            .setImage(carContext.icon(icon), GridItem.IMAGE_TYPE_ICON)
+            .setOnClickListener { screenManager.push(go()) }.build()
+        val list = ItemList.Builder()
+            .addItem(tile("Browse", R.drawable.ic_car_public) { BrowseCarScreen(carContext) })
+            .addItem(tile("Mirror", R.drawable.ic_car_cast) { MirrorModuleScreen(carContext) })
+            .addItem(tile("Settings", R.drawable.ic_car_settings) { SettingsCarScreen(carContext) })
+            .build()
+        return GridTemplate.Builder().setTitle("CARV").setHeaderAction(Action.APP_ICON).setSingleList(list).build()
+    }
+}
+
+/** Browsing module: search plus streaming-service tiles. */
+private class BrowseCarScreen(ctx: CarContext) : Screen(ctx) {
+    override fun onGetTemplate(): Template {
+        val list = ItemList.Builder()
+        list.addItem(
+            GridItem.Builder().setTitle("Search").setImage(carContext.icon(R.drawable.ic_car_search), GridItem.IMAGE_TYPE_ICON)
+                .setOnClickListener { screenManager.push(SearchCarScreen(carContext)) }.build()
+        )
+        StreamingServices.take(carContext.gridLimit() - 1).forEach { sv ->
+            list.addItem(
+                GridItem.Builder().setTitle(sv.title).setImage(carContext.icon(sv.icon, tint = false), GridItem.IMAGE_TYPE_LARGE)
+                    .setOnClickListener { screenManager.push(WebCarScreen(carContext, sv.url)) }.build()
+            )
         }
-        return ListTemplate.Builder().setTitle("CARV").setHeaderAction(Action.APP_ICON).setSingleList(items.build()).build()
+        return GridTemplate.Builder().setTitle("Browse").setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+    }
+}
+
+/** Mirroring module: status and the start / stop action. */
+private class MirrorModuleScreen(ctx: CarContext) : Screen(ctx) {
+    init {
+        lifecycleScope.launch { CarMirror.state.collect { invalidate() } }
+    }
+
+    override fun onGetTemplate(): Template {
+        val st = CarMirror.state.value
+        val action = if (st.projectionReady) {
+            Action.Builder().setTitle("Show phone screen").setBackgroundColor(CarColor.PRIMARY)
+                .setOnClickListener { screenManager.push(MirrorCarScreen(carContext)) }.build()
+        } else {
+            Action.Builder().setTitle("Start mirroring").setBackgroundColor(CarColor.PRIMARY).setOnClickListener {
+                val ok = runCatching {
+                    carContext.startActivity(
+                        Intent(carContext, MainActivity::class.java).putExtra("car_mirror", true)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    )
+                }.isSuccess
+                CarToast.makeText(carContext, if (ok) "Approve screen capture on your phone" else "Open CARV on your phone to start", CarToast.LENGTH_LONG).show()
+            }.build()
+        }
+        val pane = Pane.Builder()
+            .addRow(Row.Builder().setTitle(if (st.projectionReady) "Ready" else "Not started").addText(st.message).build())
+            .addAction(action)
+            .apply {
+                if (st.projectionReady) addAction(Action.Builder().setTitle("Stop").setOnClickListener { CarMirror.stop() }.build())
+            }.build()
+        return PaneTemplate.Builder(pane).setTitle("Mirror").setHeaderAction(Action.BACK).build()
+    }
+}
+
+/** Settings module. */
+private class SettingsCarScreen(ctx: CarContext) : Screen(ctx) {
+    override fun onGetTemplate(): Template {
+        val store = CarvApp.instance.store
+        val list = ItemList.Builder()
+            .addItem(
+                Row.Builder().setTitle("Desktop sites")
+                    .setToggle(Toggle.Builder { on -> store.update { it.copy(desktopByDefault = on) } }
+                        .setChecked(store.settings.value.desktopByDefault).build()).build()
+            )
+            .addItem(
+                Row.Builder().setTitle("Block ads & trackers")
+                    .setToggle(Toggle.Builder { on -> store.update { it.copy(adBlock = on) } }
+                        .setChecked(store.settings.value.adBlock).build()).build()
+            )
+            .addItem(
+                Row.Builder().setTitle("Clear browsing data").setOnClickListener {
+                    CarBrowser.clearData()
+                    CarToast.makeText(carContext, "Cleared", CarToast.LENGTH_SHORT).show()
+                }.build()
+            ).build()
+        return ListTemplate.Builder().setTitle("Settings").setHeaderAction(Action.BACK).setSingleList(list).build()
     }
 }
 

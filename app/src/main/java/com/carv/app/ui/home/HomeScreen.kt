@@ -1,5 +1,6 @@
 package com.carv.app.ui.home
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,14 +18,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.carv.app.CarvApp
 import com.carv.app.connect.CarLink
-import com.carv.app.data.Site
-import com.carv.app.data.UrlUtils
+import com.carv.app.data.StreamingServices
+import com.carv.app.mirror.CarMirror
+import com.carv.app.ui.mirror.rememberMirrorLauncher
 import com.carv.app.mirror.MirrorController
 import com.carv.app.mirror.MirrorState
 import com.carv.app.ui.components.*
@@ -42,7 +45,6 @@ fun HomeScreen(
     val app = CarvApp.instance
     val devices by app.devices.state.collectAsState()
     val mirror by MirrorController.state.collectAsState()
-    val history by app.store.history.collectAsState()
 
     val carText = when (devices.car) {
         CarLink.AndroidAuto -> "Connected"
@@ -61,54 +63,114 @@ fun HomeScreen(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val settings by app.store.settings.collectAsState()
+    val launcher = rememberMirrorLauncher()
+    val carMirror by CarMirror.state.collectAsState()
+
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("CARV", style = MaterialTheme.typography.headlineLarge.copy(brush = AccentGradient(), letterSpacing = 6.sp))
-                }
-                IconButton(onClick = goSettings) { Icon(Icons.Rounded.Settings, "Settings") }
-            }
-        }
+        item { Text("CARV", style = MaterialTheme.typography.headlineLarge.copy(brush = AccentGradient(), letterSpacing = 6.sp)) }
         item {
             GlassCard(Modifier.fillMaxWidth(), onClick = goDevices) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     StatusRow("Car link", carText, carColor, pulse = devices.car != CarLink.Disconnected)
-                    StatusRow("Screen mirroring", mirrorText, mirrorColor, pulse = mirror is MirrorState.Running || mirror is MirrorState.Starting)
                     StatusRow("Network", devices.network.name.let { if (it == "None") "Offline" else it }, if (devices.network.name == "None") Bad else Good, pulse = false)
                 }
             }
         }
+
+        // Browse module
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                BigTile("Browser", Icons.Rounded.Public, Modifier.weight(1f), goBrowser)
-                BigTile("Entertainment", Icons.Rounded.PlayCircle, Modifier.weight(1f), goEntertainment)
-            }
-        }
-        item {
-            GlassCard(Modifier.fillMaxWidth(), onClick = goMirror) {
-                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(48.dp).clip(CircleShape).background(AccentGradient()), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Cast, null, tint = Color.Black)
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Text("Mirror", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        if (history.isNotEmpty()) {
-            item { SectionTitle("Recent") }
-            item {
+            Module("Browse", Icons.Rounded.Public, goBrowser) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(history.take(10), key = { it.url }) { RecentChip(it) { openUrl(it.url) } }
+                    item { ServiceTile("Search", null, Icons.Rounded.Search) { goBrowser() } }
+                    items(StreamingServices, key = { it.url }) { sv -> ServiceTile(sv.title, sv.icon, null) { openUrl(sv.url) } }
                 }
             }
         }
+
+        // Screen mirroring module
+        item {
+            Module("Screen mirroring", Icons.Rounded.Cast, goMirror) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusDot(mirrorColor, pulse = mirror is MirrorState.Running || mirror is MirrorState.Starting)
+                        Spacer(Modifier.width(8.dp))
+                        Text(mirrorText, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (mirror is MirrorState.Running) {
+                            Button({ MirrorController.stop() }, colors = ButtonDefaults.buttonColors(containerColor = Bad)) { Text("Disconnect") }
+                        } else {
+                            Button({ launcher.startDisplay() }, enabled = mirror != MirrorState.Starting && devices.presentationDisplay != null) {
+                                Icon(Icons.Rounded.Cast, null); Spacer(Modifier.width(8.dp)); Text("Mirror")
+                            }
+                        }
+                        if (carMirror.projectionReady) {
+                            FilledTonalButton({ CarMirror.stop() }) { Text("Stop car") }
+                        } else {
+                            FilledTonalButton({ launcher.startCar() }) { Icon(Icons.Rounded.DirectionsCar, null); Spacer(Modifier.width(8.dp)); Text("To car") }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Settings module
+        item {
+            Module("Settings", Icons.Rounded.Settings, goSettings) {
+                Column {
+                    QuickToggle("Desktop sites", settings.desktopByDefault) { v -> app.store.update { it.copy(desktopByDefault = v) } }
+                    QuickToggle("Block ads", settings.adBlock) { v -> app.store.update { it.copy(adBlock = v) } }
+                    QuickToggle("Save history", settings.saveHistory) { v -> app.store.update { it.copy(saveHistory = v) } }
+                }
+            }
+        }
+    }
+}
+
+/** A titled module card; the header opens the full screen. */
+@Composable
+private fun Module(title: String, icon: ImageVector, onOpen: () -> Unit, content: @Composable () -> Unit) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth().pressable(onOpen), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(36.dp).clip(CircleShape).background(AccentGradient()), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, tint = Color.Black, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ServiceTile(name: String, iconRes: Int?, vector: ImageVector?, onClick: () -> Unit) {
+    Column(Modifier.width(72.dp).pressable(onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+            if (iconRes != null) Image(painterResource(iconRes), name, Modifier.fillMaxSize())
+            else {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                    Icon(vector!!, name, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun QuickToggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Switch(value, onChange)
     }
 }
 
@@ -120,28 +182,6 @@ private fun StatusRow(label: String, value: String, color: Color, pulse: Boolean
         Column {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.titleMedium)
-        }
-    }
-}
-
-@Composable
-private fun BigTile(title: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    GlassCard(modifier.height(140.dp), onClick = onClick) {
-        Column(Modifier.padding(20.dp).fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun RecentChip(site: Site, onClick: () -> Unit) {
-    GlassCard(Modifier.width(150.dp), corner = 18, onClick = onClick) {
-        Column(Modifier.padding(14.dp)) {
-            Monogram(UrlUtils.host(site.url), 36)
-            Spacer(Modifier.height(10.dp))
-            Text(site.title.ifBlank { UrlUtils.host(site.url) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            Text(UrlUtils.host(site.url), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

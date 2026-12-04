@@ -208,6 +208,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun client(tab: TabState) = object : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+            com.carv.app.data.AdBlock.intercept(store.settings.value.adBlock, request)
+
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             tab.loading = true; tab.url = url; tab.error = null
         }

@@ -17,6 +17,7 @@ class CarvApp : Application() {
         store = Store(this)
         devices = DeviceMonitor(this)
         devices.start()
+        com.carv.app.data.AdBlock.init(this)
         MirrorController.init(this)
     }
 

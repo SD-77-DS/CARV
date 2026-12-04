@@ -10,6 +10,7 @@ data class Settings(
     val immersiveBrowsing: Boolean = false,
     val autoReconnectMirror: Boolean = true,
     val saveHistory: Boolean = true,
+    val adBlock: Boolean = true,
     val carMirrorTestMode: Boolean = false,
 )
 
