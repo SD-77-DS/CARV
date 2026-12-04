@@ -24,7 +24,7 @@ import androidx.car.app.validation.HostValidator
 import com.carv.app.mirror.CarMirror
 
 /**
- * "CARV Mirror": developer/sideload-only car app that shows the phone screen on the car display.
+ * "CARV": developer/sideload-only car app that shows the phone screen on the car display.
  * Requires Android Auto > Developer settings > Unknown sources. Not eligible for Play distribution.
  */
 class CarvMirrorCarAppService : CarAppService() {

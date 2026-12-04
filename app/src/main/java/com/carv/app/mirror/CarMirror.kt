@@ -57,16 +57,8 @@ object CarMirror {
         update()
     }
 
-    private fun allowed(): Pair<Boolean, String> {
-        val s = speed
-        val test = CarvApp.instance.store.settings.value.carMirrorTestMode
-        return when {
-            s != null && s < 0.5f -> true to "Mirroring (vehicle stopped)"
-            s != null -> false to "Paused: vehicle is moving"
-            test -> true to "Mirroring (test mode: speed unavailable)"
-            else -> false to "Paused: car speed unavailable"
-        }
-    }
+    /** Mirroring is not gated on vehicle speed; it runs whenever projection and surface are available. */
+    private fun allowed(): Pair<Boolean, String> = true to "Mirroring"
 
     private fun update() {
         val p = projection; val sf = surface
@@ -86,7 +78,7 @@ object CarMirror {
             running = vd != null,
             message = when {
                 p == null -> "Waiting for screen capture on the phone"
-                sf == null -> "Open CARV Mirror on the car screen"
+                sf == null -> "Open CARV on the car screen"
                 vd != null -> msg
                 else -> msg
             },

@@ -129,11 +129,13 @@ object MirrorController {
                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
                     if (vd != null || w <= 0 || h <= 0) return
                     val dpi = context.resources.displayMetrics.densityDpi
-                    vd = projection.createVirtualDisplay(
-                        "CARV-mirror", w, h, dpi,
-                        android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                        holder.surface, null, null,
-                    )
+                    vd = runCatching {
+                        projection.createVirtualDisplay(
+                            "CARV-mirror", w, h, dpi,
+                            android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                            holder.surface, null, null,
+                        )
+                    }.getOrNull()
                     virtualDisplay = vd
                     if (vd != null) onRunning(target.name ?: "External display", w, h, target.refreshRate)
                     else fail("Could not create the mirror surface.")

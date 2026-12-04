@@ -44,7 +44,6 @@ fun SettingsScreen(browser: BrowserViewModel) {
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 8.dp)) {
                 ToggleRow("Pause video while a car is connected", s.blockVideoInCar) { v -> store.update { it.copy(blockVideoInCar = v) } }
-                ToggleRow("Car mirroring test mode (allow when car speed is unavailable)", s.carMirrorTestMode) { v -> store.update { it.copy(carMirrorTestMode = v) } }
                 ToggleRow("Offer to resume mirroring when display returns", s.autoReconnectMirror) { v -> store.update { it.copy(autoReconnectMirror = v) } }
             }
         }

@@ -17,7 +17,7 @@ minSdk 29 (Android 10), targetSdk 36.
 | iOS spec | Android implementation |
 |---|---|
 | ReplayKit/AirPlay/external display | MediaProjection + VirtualDisplay + `Presentation` on presentation displays (USB-C/HDMI/Miracast); system Cast settings for wireless |
-| CarPlay framework | Car App Library (`CarvCarAppService`) – status screen only |
+| CarPlay framework | Car App Library (`CarvMirrorCarAppService`) – single "CARV" car app that mirrors the phone screen |
 | CarPlay video when parked | **Not available on Android Auto.** Video plays on the phone/mirrored display and pauses while a car is connected (setting) |
 | WKWebView | WebView: tabs, bookmarks, history, private tabs (WebView Profiles when supported), desktop mode, find, reader, zoom, downloads, fullscreen video |
 | AVKit | Media3 ExoPlayer with resume, volume, landscape |
