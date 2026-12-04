@@ -7,7 +7,6 @@ enum class ThemeMode { System, Dark, Light }
 data class Settings(
     val theme: ThemeMode = ThemeMode.Dark,
     val desktopByDefault: Boolean = false,
-    val blockVideoInCar: Boolean = true,
     val immersiveBrowsing: Boolean = false,
     val autoReconnectMirror: Boolean = true,
     val saveHistory: Boolean = true,

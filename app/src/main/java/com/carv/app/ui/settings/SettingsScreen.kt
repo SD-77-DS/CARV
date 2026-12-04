@@ -43,8 +43,7 @@ fun SettingsScreen(browser: BrowserViewModel) {
         SectionTitle("Car & mirroring")
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 8.dp)) {
-                ToggleRow("Pause video while a car is connected", s.blockVideoInCar) { v -> store.update { it.copy(blockVideoInCar = v) } }
-                ToggleRow("Offer to resume mirroring when display returns", s.autoReconnectMirror) { v -> store.update { it.copy(autoReconnectMirror = v) } }
+                ToggleRow("Offer resume when display returns", s.autoReconnectMirror) { v -> store.update { it.copy(autoReconnectMirror = v) } }
             }
         }
 
@@ -55,7 +54,6 @@ fun SettingsScreen(browser: BrowserViewModel) {
                 TextButton({ confirm = "web" }) { Text("Clear cookies & website data") }
                 TextButton({ confirm = "all" }) { Text("Clear everything") }
                 TextButton({ store.resetShortcuts() }) { Text("Reset shortcuts") }
-                Text("CARV has no accounts, analytics or ads. Everything is stored on this phone only. All pages load over HTTPS and certificate errors are always blocked.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         SectionTitle("About")

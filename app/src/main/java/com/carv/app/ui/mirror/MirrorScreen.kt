@@ -83,8 +83,8 @@ fun MirrorScreen() {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val (color, title, detail) = when (s) {
                         MirrorState.Idle -> Triple(MaterialTheme.colorScheme.onSurfaceVariant, "Not mirroring",
-                            if (display != null) "${display.name} · ${display.width}×${display.height} is ready." else "No external display is connected. Plug in a USB-C display, or use Cast below.")
-                        MirrorState.Starting -> Triple(Warn, "Starting…", "Waiting for the display to accept the stream.")
+                            if (display != null) "${display.name} · ${display.width}×${display.height}" else "No external display.")
+                        MirrorState.Starting -> Triple(Warn, "Starting…", "")
                         is MirrorState.Running -> Triple(Good, "Mirroring to ${s.displayName}", "${s.width}×${s.height} @ ${"%.0f".format(s.refreshRate)} Hz · live")
                         is MirrorState.Error -> Triple(Bad, "Mirroring stopped", s.message)
                     }
@@ -104,7 +104,7 @@ fun MirrorScreen() {
             }
         }
 
-        SectionTitle("Android Auto · developer mode")
+        SectionTitle("Android Auto")
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -113,13 +113,12 @@ fun MirrorScreen() {
                     Text(if (carState.running) "Mirroring to car" else "Mirror to Android Auto", style = MaterialTheme.typography.titleMedium)
                 }
                 Text(carState.message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("1. Start here (approve screen capture).  2. On the car screen open the \"CARV\" app.  Needs Android Auto developer mode › Unknown sources. Not for Play release.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (carState.projectionReady) Button({ com.carv.app.mirror.CarMirror.stop() }, colors = ButtonDefaults.buttonColors(containerColor = Bad)) { Text("Stop") }
                 else Button({ startCar() }) { Icon(Icons.Rounded.Cast, null); Spacer(Modifier.width(8.dp)); Text("Mirror to Android Auto") }
             }
         }
 
-        SectionTitle("Wireless · works on any TV or wireless display")
+        SectionTitle("Wireless")
         GlassCard(Modifier.fillMaxWidth(), onClick = {
             runCatching { ctx.startActivity(Intent(Settings.ACTION_CAST_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 .onFailure { ctx.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -127,22 +126,7 @@ fun MirrorScreen() {
             Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.CastConnected, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Cast / Smart View (recommended)", style = MaterialTheme.typography.titleMedium)
-                    Text("Use Android's built-in Cast / Smart View to a TV or wireless display.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-
-        SectionTitle("How it works")
-        GlassCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    "CARV mirrors to displays Android exposes as presentation displays (USB-C DisplayPort, HDMI adapters, Miracast/Cast screens).",
-                    "Standard Android Auto does not accept arbitrary phone-screen mirroring. CARV never tries to bypass this.",
-                    "Android asks for your approval every time screen capture starts. DRM-protected video appears black on the mirror.",
-                    "Keep CARV open while mirroring. If the display drops, CARV tells you and offers to resume.",
-                ).forEach { Row { Text("•  "); Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+                Text("Cast / Smart View", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             }
         }
     }

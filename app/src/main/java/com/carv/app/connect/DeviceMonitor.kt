@@ -87,7 +87,7 @@ class DeviceMonitor(private val context: Context) {
     private fun setNetKind(k: NetKind) { _state.value = _state.value.copy(network = k) }
 
     private fun refreshDisplays() {
-        val presentation = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).map { it.displayId }.toSet()
+        val presentation = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).filterNot { it.name?.startsWith("CARV") == true }.map { it.displayId }.toSet()
         // Ignore CARV's own virtual mirror display so it never shows up as an "external display".
         val list = dm.displays.filterNot { it.name?.startsWith("CARV") == true }.map { d ->
             val mode = d.mode

@@ -76,7 +76,6 @@ class Store(context: Context) {
         prefs.edit()
             .putString("theme", s.theme.name)
             .putBoolean("desktop", s.desktopByDefault)
-            .putBoolean("blockVideo", s.blockVideoInCar)
             .putBoolean("immersive", s.immersiveBrowsing)
             .putBoolean("autoReconnect", s.autoReconnectMirror)
             .putBoolean("saveHistory", s.saveHistory)
@@ -99,7 +98,6 @@ class Store(context: Context) {
     private fun readSettings() = Settings(
         theme = runCatching { ThemeMode.valueOf(prefs.getString("theme", "Dark")!!) }.getOrDefault(ThemeMode.Dark),
         desktopByDefault = prefs.getBoolean("desktop", false),
-        blockVideoInCar = prefs.getBoolean("blockVideo", true),
         immersiveBrowsing = prefs.getBoolean("immersive", false),
         autoReconnectMirror = prefs.getBoolean("autoReconnect", true),
         saveHistory = prefs.getBoolean("saveHistory", true),

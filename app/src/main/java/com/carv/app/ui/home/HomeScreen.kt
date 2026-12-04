@@ -45,9 +45,9 @@ fun HomeScreen(
     val history by app.store.history.collectAsState()
 
     val carText = when (devices.car) {
-        CarLink.AndroidAuto -> "Android Auto connected"
-        CarLink.AutomotiveOs -> "Running on car (Automotive OS)"
-        CarLink.Disconnected -> "No car connected"
+        CarLink.AndroidAuto -> "Connected"
+        CarLink.AutomotiveOs -> "Built-in"
+        CarLink.Disconnected -> "Not connected"
     }
     val carColor = if (devices.car == CarLink.Disconnected) MaterialTheme.colorScheme.onSurfaceVariant else Good
     val mirrorText = when (val m = mirror) {
@@ -70,7 +70,6 @@ fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("CARV", style = MaterialTheme.typography.headlineLarge.copy(brush = AccentGradient(), letterSpacing = 6.sp))
-                    Text("Your phone. Your car. One seamless experience.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = goSettings) { Icon(Icons.Rounded.Settings, "Settings") }
             }
@@ -86,8 +85,8 @@ fun HomeScreen(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                BigTile("Browser", "Search & browse", Icons.Rounded.Public, Modifier.weight(1f), goBrowser)
-                BigTile("Entertainment", "Parked video", Icons.Rounded.PlayCircle, Modifier.weight(1f), goEntertainment)
+                BigTile("Browser", Icons.Rounded.Public, Modifier.weight(1f), goBrowser)
+                BigTile("Entertainment", Icons.Rounded.PlayCircle, Modifier.weight(1f), goEntertainment)
             }
         }
         item {
@@ -97,18 +96,13 @@ fun HomeScreen(
                         Icon(Icons.Rounded.Cast, null, tint = Color.Black)
                     }
                     Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Quick connect", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("Mirror to a display or cast wirelessly", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                    }
+                    Text("Mirror", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        item { SectionTitle("Recently visited") }
-        if (history.isEmpty()) {
-            item { Text("Sites you visit will show up here.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
+        if (history.isNotEmpty()) {
+            item { SectionTitle("Recent") }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(history.take(10), key = { it.url }) { RecentChip(it) { openUrl(it.url) } }
@@ -131,14 +125,11 @@ private fun StatusRow(label: String, value: String, color: Color, pulse: Boolean
 }
 
 @Composable
-private fun BigTile(title: String, sub: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+private fun BigTile(title: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     GlassCard(modifier.height(140.dp), onClick = onClick) {
         Column(Modifier.padding(20.dp).fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-            Column {
-                Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
-                Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
         }
     }
 }

@@ -30,7 +30,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.ui.PlayerView
 import com.carv.app.CarvApp
-import com.carv.app.connect.CarLink
 import com.carv.app.data.DefaultShortcuts
 import com.carv.app.ui.components.*
 import com.carv.app.ui.home.Monogram
@@ -41,9 +40,6 @@ import com.carv.app.ui.theme.*
 fun EntertainmentScreen(vm: EntertainmentViewModel, openWeb: (String) -> Unit) {
     val ctx = LocalContext.current
     val activity = ctx as? Activity
-    val settings by CarvApp.instance.store.settings.collectAsState()
-    val devices by CarvApp.instance.devices.state.collectAsState()
-    val blocked = settings.blockVideoInCar && devices.car != CarLink.Disconnected
     var landscape by remember { mutableStateOf(false) }
     val audio = remember { ctx.getSystemService(AudioManager::class.java) }
     var volume by remember { mutableFloatStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()) }
@@ -63,7 +59,6 @@ fun EntertainmentScreen(vm: EntertainmentViewModel, openWeb: (String) -> Unit) {
         val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) vm.pause() }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
     }
-    LaunchedEffect(blocked) { if (blocked) vm.pause() }
     DisposableEffect(landscape) {
         activity?.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
@@ -72,15 +67,7 @@ fun EntertainmentScreen(vm: EntertainmentViewModel, openWeb: (String) -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Entertainment", style = MaterialTheme.typography.headlineLarge)
 
-        if (blocked) {
-            GlassCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Lock, null, tint = Warn)
-                    Text("Video is paused while a car is connected", style = MaterialTheme.typography.titleMedium)
-                    Text("For safety CARV doesn't play video while Android Auto or the car is connected. Disconnect, or turn this off in Settings if you're a passenger.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        } else {
+        run {
             GlassCard(Modifier.fillMaxWidth().aspectRatio(16f / 9f), corner = 24) {
                 AndroidView(
                     factory = { c -> PlayerView(c).apply { player = vm.player; setShowNextButton(false); setShowPreviousButton(false) } },
@@ -107,7 +94,7 @@ fun EntertainmentScreen(vm: EntertainmentViewModel, openWeb: (String) -> Unit) {
         SectionTitle("Web entertainment")
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(DefaultShortcuts.filter { it.title in setOf("YouTube", "Netflix", "Prime Video", "Spotify", "Apple Music") }) { s ->
-                GlassCard(Modifier.width(120.dp), corner = 20, onClick = { if (!blocked) openWeb(s.url) }) {
+                GlassCard(Modifier.width(120.dp), corner = 20, onClick = { openWeb(s.url) }) {
                     Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Monogram(s.title, 44); Spacer(Modifier.height(8.dp))
                         Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)

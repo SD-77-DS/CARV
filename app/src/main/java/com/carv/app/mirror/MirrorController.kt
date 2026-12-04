@@ -69,7 +69,7 @@ object MirrorController {
 
     fun targetDisplay(): Display? =
         app.getSystemService(DisplayManager::class.java)
-            .getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull()
+            .getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull { it.name?.startsWith("CARV") != true }
 
     fun markStarting() { _state.value = MirrorState.Starting }
     fun fail(msg: String) { teardown(); _state.value = MirrorState.Error(msg) }
